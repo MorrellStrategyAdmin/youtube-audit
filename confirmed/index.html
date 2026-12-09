@@ -58,14 +58,7 @@
   .expect li::marker{color:var(--accent)}
   .expect strong{font-weight:600}
   .video-frame{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;border:1px solid var(--line-strong);background:var(--bg-elev);box-shadow:0 30px 80px -30px rgba(0,0,0,0.7)}
-  .video-frame iframe,.video-frame .video-poster{position:absolute;inset:0;width:100%;height:100%;display:block;border:0;object-fit:cover;background:#000}
-  .video-start{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:flex-start;width:100%;border:0;padding:16px;background:linear-gradient(180deg,rgba(0,0,0,0) 60%,rgba(0,0,0,0.5));color:var(--text);cursor:pointer;font:inherit}
-  .video-start .play{display:inline-flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:rgba(10,11,13,0.72);border:1px solid var(--line-strong);font-size:0.95rem;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:0 10px 30px rgba(0,0,0,0.4);transition:transform .15s ease}
-  .video-start .icon{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--accent)}
-  .video-start .icon svg{width:16px;height:16px;margin-left:2px}
-  .video-start:hover .play{transform:translateY(-1px)}
-  .video-start:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
-  @media(prefers-reduced-motion:reduce){.video-start .play{transition:none}}
+  .video-frame iframe{position:absolute;inset:0;width:100%;height:100%;display:block;border:0;object-fit:cover;background:#000}
   button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
   .breakout-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
   .breakout-grid>div{display:flex;flex-direction:column}
@@ -136,17 +129,16 @@
 </div>
 <script>
   // Dom's Loom uploads of the six approved videos (#ai-reels, 9 Dec 2026).
-  // Each shows only its poster until someone presses play; then the Loom player loads.
+  // Loom's own player in each box, so one tap plays; players load as the visitor scrolls to them.
   const CONFIRM_VIDEO = {
-    loom: '2abe6e7d61c1481e83f531e10245fd01',
-    poster: '/confirmed/video/01-youtube-growth-due-diligence.jpg', length: '11:43'
+    loom: '2abe6e7d61c1481e83f531e10245fd01'
   };
   const BREAKOUT_VIDEOS = [
-    { title: 'What do you actually do for me each month?', loom: 'efd18507ccdf465d917df9a3a139a4c7', poster: '/confirmed/video/02-what-do-you-actually-do-for-me-each-month.jpg', length: '2:13' },
-    { title: 'What would you actually make for my business?', loom: '27c89b3ac9e5423fad007f7d05badc5f', poster: '/confirmed/video/03-what-would-you-actually-make-for-my-business.jpg', length: '1:43' },
-    { title: 'How much work is still on me?', loom: 'fec2923ec8aa462f918315c3d1861885', poster: '/confirmed/video/04-how-much-work-is-still-on-me.jpg', length: '0:59' },
-    { title: "What happens if the videos don't work?", loom: '91dd79b68a5e4f4385c833f8934e0e74', poster: '/confirmed/video/05-what-happens-if-the-videos-dont-work.jpg', length: '1:07' },
-    { title: 'Why should I choose you?', loom: '06f89124820a44dcb739f6977cbe2332', poster: '/confirmed/video/06-why-should-i-choose-you.jpg', length: '1:49' }
+    { title: 'What do you actually do for me each month?', loom: 'efd18507ccdf465d917df9a3a139a4c7' },
+    { title: 'What would you actually make for my business?', loom: '27c89b3ac9e5423fad007f7d05badc5f' },
+    { title: 'How much work is still on me?', loom: 'fec2923ec8aa462f918315c3d1861885' },
+    { title: "What happens if the videos don't work?", loom: '91dd79b68a5e4f4385c833f8934e0e74' },
+    { title: 'Why should I choose you?', loom: '06f89124820a44dcb739f6977cbe2332' }
   ];
 
   const params = new URLSearchParams(window.location.search);
@@ -177,38 +169,14 @@
   function videoFrame(video, title) {
     const frame = document.createElement('div');
     frame.className = 'video-frame';
-    const poster = document.createElement('img');
-    poster.className = 'video-poster';
-    poster.src = video.poster;
-    poster.alt = '';
-    poster.loading = 'lazy';
-    const start = document.createElement('button');
-    start.type = 'button';
-    start.className = 'video-start';
-    start.setAttribute('aria-label', `Play: ${title}`);
-    const pill = document.createElement('span');
-    pill.className = 'play';
-    pill.setAttribute('aria-hidden', 'true');
-    pill.innerHTML = '<span class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></span>';
-    pill.append(video.length || 'Play');
-    start.append(pill);
-    start.addEventListener('click', () => {
-      // Only one video plays at a time: put any other open player back to its poster.
-      document.querySelectorAll('.video-frame iframe').forEach(other => other.closest('.video-frame').reset());
-      const iframe = document.createElement('iframe');
-      iframe.src = `https://www.loom.com/embed/${video.loom}?hideEmbedTopBar=true&autoplay=1`;
-      iframe.title = title;
-      iframe.allow = 'autoplay; fullscreen';
-      iframe.allowFullscreen = true;
-      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-      poster.remove();
-      start.remove();
-      frame.append(iframe);
-    });
-    frame.reset = () => {
-      frame.replaceChildren(poster, start);
-    };
-    frame.append(poster, start);
+    const iframe = document.createElement('iframe');
+    iframe.src = `https://www.loom.com/embed/${video.loom}?hideEmbedTopBar=true`;
+    iframe.title = title;
+    iframe.allow = 'fullscreen';
+    iframe.allowFullscreen = true;
+    iframe.loading = 'lazy';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.append(iframe);
     return frame;
   }
 
