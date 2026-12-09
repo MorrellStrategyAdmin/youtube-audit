@@ -58,12 +58,18 @@
   .expect li::marker{color:var(--accent)}
   .expect strong{font-weight:600}
   .video-frame{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;border:1px solid var(--line-strong);background:var(--bg-elev);box-shadow:0 30px 80px -30px rgba(0,0,0,0.7)}
-  .video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  .chapters{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-  .chapters button{font:inherit;font-size:0.9rem;color:var(--text);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:8px;padding:8px 12px;cursor:pointer;overflow-wrap:anywhere;max-width:100%}
+  .video-frame video{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;background:#000}
+  .video-start{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:flex-start;width:100%;border:0;padding:16px;background:linear-gradient(180deg,rgba(0,0,0,0) 60%,rgba(0,0,0,0.5));color:var(--text);cursor:pointer;font:inherit}
+  .video-start .play{display:inline-flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;background:rgba(10,11,13,0.72);border:1px solid var(--line-strong);font-size:0.95rem;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:0 10px 30px rgba(0,0,0,0.4);transition:transform .15s ease}
+  .video-start .icon{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--accent)}
+  .video-start .icon svg{width:16px;height:16px;margin-left:2px}
+  .video-start:hover .play{transform:translateY(-1px)}
+  .video-start:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
+  @media(prefers-reduced-motion:reduce){.video-start .play{transition:none}}
   button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
   .breakout-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
-  .breakout-grid h3{font-size:1rem;line-height:1.4;margin-bottom:12px;overflow-wrap:anywhere}
+  .breakout-grid>div{display:flex;flex-direction:column}
+  .breakout-grid h3{flex:1;font-size:1rem;line-height:1.4;margin-bottom:12px;overflow-wrap:anywhere}
   .waiting{padding:4px 0 28px;border-bottom:1px solid var(--line)}
   .proof-wall{column-count:1;column-gap:20px}
   .proof-wall figure{min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--bg-elev);overflow:hidden}
@@ -130,9 +136,19 @@
   <span class="lb-hint">Click anywhere or press Escape to close</span>
 </div>
 <script>
-  const CONFIRM_VIDEO_URL = "";
-  const CONFIRM_VIDEO_CHAPTERS = [];
-  const BREAKOUT_VIDEOS = [];
+  // Self-hosted 1080p copies of the videos Dom approved in Frame (9 Dec 2026).
+  // Each loads only its poster until someone presses play.
+  const CONFIRM_VIDEO = {
+    src: '/confirmed/video/01-youtube-growth-due-diligence.mp4',
+    poster: '/confirmed/video/01-youtube-growth-due-diligence.jpg', length: '11:43'
+  };
+  const BREAKOUT_VIDEOS = [
+    { title: 'What do you actually do for me each month?', src: '/confirmed/video/02-what-do-you-actually-do-for-me-each-month.mp4', poster: '/confirmed/video/02-what-do-you-actually-do-for-me-each-month.jpg', length: '2:13' },
+    { title: 'What would you actually make for my business?', src: '/confirmed/video/03-what-would-you-actually-make-for-my-business.mp4', poster: '/confirmed/video/03-what-would-you-actually-make-for-my-business.jpg', length: '1:43' },
+    { title: 'How much work is still on me?', src: '/confirmed/video/04-how-much-work-is-still-on-me.mp4', poster: '/confirmed/video/04-how-much-work-is-still-on-me.jpg', length: '0:59' },
+    { title: "What happens if the videos don't work?", src: '/confirmed/video/05-what-happens-if-the-videos-dont-work.mp4', poster: '/confirmed/video/05-what-happens-if-the-videos-dont-work.jpg', length: '1:07' },
+    { title: 'Why should I choose you?', src: '/confirmed/video/06-why-should-i-choose-you.mp4', poster: '/confirmed/video/06-why-should-i-choose-you.jpg', length: '1:49' }
+  ];
 
   const params = new URLSearchParams(window.location.search);
   const firstName = (params.get('attendeeName') || '').trim().split(/\s+/)[0];
@@ -159,73 +175,63 @@
     }
   }
 
-  function loomEmbedUrl(value) {
-    try {
-      const url = new URL(value);
-      const match = url.pathname.match(/^\/(?:share|embed)\/([a-zA-Z0-9]+)\/?$/);
-      if (url.protocol === 'https:' && ['loom.com', 'www.loom.com'].includes(url.hostname) && match) {
-        return `https://www.loom.com/embed/${match[1]}?hideEmbedTopBar=true`;
-      }
-    } catch (error) {
-      // Leave the video out when its configured URL is invalid.
-    }
-    return null;
-  }
-
-  function videoFrame(src, title, lazy = false) {
+  const players = [];
+  function videoFrame(video, title) {
     const frame = document.createElement('div');
     frame.className = 'video-frame';
-    const iframe = document.createElement('iframe');
-    iframe.src = src;
-    iframe.title = title;
-    iframe.allow = 'autoplay; fullscreen';
-    iframe.allowFullscreen = true;
-    iframe.referrerPolicy = 'no-referrer';
-    if (lazy) iframe.loading = 'lazy';
-    frame.append(iframe);
+    const player = document.createElement('video');
+    player.playsInline = true;
+    player.preload = 'none';
+    player.poster = video.poster;
+    player.setAttribute('aria-label', title);
+    player.setAttribute('controlsList', 'nodownload');
+    const source = document.createElement('source');
+    source.src = video.src;
+    source.type = 'video/mp4';
+    player.append(source);
+    // Only one video plays at a time.
+    player.addEventListener('play', () => {
+      players.forEach(other => { if (other !== player) other.pause(); });
+    });
+    players.push(player);
+    // Poster with a play button until first press; then the browser's own controls.
+    const start = document.createElement('button');
+    start.type = 'button';
+    start.className = 'video-start';
+    start.setAttribute('aria-label', `Play: ${title}`);
+    const pill = document.createElement('span');
+    pill.className = 'play';
+    pill.setAttribute('aria-hidden', 'true');
+    pill.innerHTML = '<span class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></span>';
+    pill.append(video.length || 'Play');
+    start.append(pill);
+    start.addEventListener('click', () => {
+      start.remove();
+      player.controls = true;
+      player.play().catch(() => {});
+    });
+    frame.append(player, start);
     return frame;
   }
 
-  const mainVideo = loomEmbedUrl(CONFIRM_VIDEO_URL);
-  if (mainVideo) {
+  if (CONFIRM_VIDEO.src) {
     const section = document.createElement('section');
     section.className = 'confirmation-video';
     section.setAttribute('aria-labelledby', 'video-title');
     const heading = document.createElement('h2');
     heading.id = 'video-title';
     heading.textContent = 'Watch this before our call';
-    const frame = videoFrame(mainVideo, heading.textContent);
-    section.append(heading, frame);
-    if (CONFIRM_VIDEO_CHAPTERS.length) {
-      const chapters = document.createElement('div');
-      chapters.className = 'chapters';
-      chapters.setAttribute('role', 'group');
-      chapters.setAttribute('aria-label', 'Video chapters');
-      CONFIRM_VIDEO_CHAPTERS.forEach(chapter => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = chapter.label;
-        button.addEventListener('click', () => {
-          // Loom documents seconds with an s suffix, plus autoplay=1.
-          // https://support.atlassian.com/loom/docs/embed-your-video-into-a-webpage/
-          frame.querySelector('iframe').src = `${mainVideo}&t=${chapter.start}s&autoplay=1`;
-        });
-        chapters.append(button);
-      });
-      section.append(chapters);
-    }
+    section.append(heading, videoFrame(CONFIRM_VIDEO, heading.textContent));
     document.querySelector('.expect').before(section);
   }
 
   const breakoutGrid = document.createElement('div');
   breakoutGrid.className = 'breakout-grid';
   BREAKOUT_VIDEOS.forEach(video => {
-    const src = loomEmbedUrl(video.url);
-    if (!src) return;
     const item = document.createElement('div');
     const title = document.createElement('h3');
     title.textContent = video.title;
-    item.append(title, videoFrame(src, video.title, true));
+    item.append(title, videoFrame(video, video.title));
     breakoutGrid.append(item);
   });
   if (breakoutGrid.childElementCount) {
@@ -236,7 +242,7 @@
     heading.id = 'breakout-title';
     heading.textContent = 'FAQ';
     section.append(heading, breakoutGrid);
-    document.querySelector('.expect').before(section);
+    document.querySelector('.expect').after(section);
   }
 
   const lightbox = document.getElementById('lightbox');
